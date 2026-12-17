@@ -1,0 +1,75 @@
+@import "@fontsource/m-plus-rounded-1c/800.css";
+:root {
+  font-family: system-ui, sans-serif;
+  color: #faf8ff;
+  background: #141328;
+  color-scheme: dark;
+  --pink: #ff90bf;
+  --line: #413d60;
+  --soft: #bbb8d5;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% 12%, #30245180, transparent 68%);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2,
+button,
+b,
+strong {
+  font-family: "M PLUS Rounded 1c", sans-serif;
+  font-weight: 800;
+}
+h2 {
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+p {
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.8;
+}
+button,
+input {
+  font-size: 16px;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  min-height: 49px;
+  width: 100%;
+}
+button {
+  background: #2d2949;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:enabled:active {
+  transform: translateY(2px);
+}
+button:disabled {
+  opacity: 0.45;
+}
+button svg {
+  color: #cfbdff;
+  width: 21px;
+}
+input {
+  background: #16142b;
+  padding: 10px;
+}
+:focus-visible {
+  outline: 3px solid #bca5ff;
+  outline-offset: 2px;
+}
