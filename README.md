@@ -37,7 +37,9 @@ Playwright はビルド済みのサイトを起動します。カメラのテス
 
 ## 公開
 
-Cloudflare Workers の静的アセットとして `dist/` を配信します。公開先は `cloudflare.config.ts` で指定します。手動で更新する場合は、権限のあるアカウントで Cloudflare CLI にログインしてから以下を実行します。
+Cloudflare Workers の静的アセットとして `dist/` を配信します。公開先は `cloudflare.config.ts` で指定します。Workers Builds が `main` への push ごとに `pnpm run build` を実行し、本番へデプロイします。
+
+手動で更新する場合は、権限のあるアカウントで Cloudflare CLI にログインしてから以下を実行します。
 
 ```sh
 vp run build
