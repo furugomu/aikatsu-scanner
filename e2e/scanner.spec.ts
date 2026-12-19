@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import QRCode from "qrcode";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
@@ -96,5 +96,63 @@ for (const file of readdirSync(".").filter((f) => /^ChatGPT .*23_58_(21|55)\.jpg
     ]);
     await page.reload();
     await expect(page.getByText(count / 2 + " 枚", { exact: true })).toHaveCount(2);
+  });
+}
+
+test("カメラの失敗後にリトライすると再起動できる", async ({ page }) => {
+  await page.evaluate(() => {
+    let calls = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (++calls === 1) throw new Error("camera busy");
+      return document.createElement("canvas").captureStream();
+    };
+  });
+  await page.getByRole("button", { name: "カメラを起動" }).click();
+  await expect(page.getByRole("alert")).toContainText("カメラを開けませんでした");
+  await page.getByRole("button", { name: "リトライ" }).click();
+  await expect(page.getByRole("heading", { name: "スキャン中" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator("video").evaluate((v: HTMLVideoElement) => v.srcObject instanceof MediaStream),
+    )
+    .toBe(true);
+});
+
+test("写真の失敗後にリトライすると別の写真を選べる", async ({ page }) => {
+  await page
+    .getByLabel("写真を選択")
+    .setInputFiles({ name: "bad.jpg", mimeType: "image/jpeg", buffer: Buffer.from("invalid") });
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "リトライ" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: await QRCode.toBuffer("https://example.com/"),
+  });
+  await expect(page.getByRole("alert")).toContainText("QRコードを検出できませんでした");
+});
+if (existsSync("tmp/EP-022 N.jpg")) {
+  test("横向きのアクセサリーから右下の番号とレアリティを読む", async ({ page }) => {
+    await page.getByLabel("写真を選択").setInputFiles("tmp/EP-022 N.jpg");
+    await expect(page.getByRole("textbox")).toHaveValue("EP-022 N", { timeout: 15000 });
+  });
+}
+if (existsSync("tmp/E1-59 R.jpg")) {
+  test("低解像度のアクセサリーでも確認した番号を次回から再利用できる", async ({ page }) => {
+    const upload = () => page.getByLabel("写真を選択").setInputFiles("tmp/E1-59 R.jpg");
+    await upload();
+    const number = page.getByRole("textbox");
+    await expect(number).toHaveValue(/^(E1-59 R)?$/, { timeout: 15000 });
+    if (!(await number.inputValue())) {
+      await expect(page.getByRole("button", { name: "リトライ" })).toBeVisible();
+      await number.fill("E1-59 R");
+    }
+    await page.getByRole("button", { name: "1枚追加する" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.reload();
+    await upload();
+    await expect(number).toHaveValue("E1-59 R");
   });
 }

@@ -10,6 +10,7 @@ import {
   Minus,
   LoaderCircle,
   ScanLine,
+  RotateCcw,
   Search,
   BookHeart,
   Check,
@@ -58,7 +59,10 @@ function CameraView({
         if (result) onScan(result);
         else
           timer = window.setTimeout(
-            () => check().catch(() => onError("読み取りに失敗しました")),
+            () =>
+              check().catch(() => {
+                if (!done) onError("読み取りに失敗しました");
+              }),
             350,
           );
       }
@@ -87,6 +91,7 @@ function App() {
   const [screen, show] = useState<Screen>("home");
   const [input, setInput] = useState("");
   const [amount, setAmount] = useState(1);
+  const [fromPhoto, setFromPhoto] = useState(false);
   const [scan, setScan] = useState<Scan>();
   const [message, setMessage] = useState("");
   const [query, search] = useState("");
@@ -117,6 +122,14 @@ function App() {
     job.current++;
     show("home");
   }
+  function startCamera() {
+    setFromPhoto(false);
+    show("camera");
+  }
+  function retry() {
+    if (fromPhoto) file.current?.click();
+    else startCamera();
+  }
   function fail(reason: string) {
     setMessage(reason);
     show("failure");
@@ -139,6 +152,7 @@ function App() {
     if (job.current === id) edit(value, result);
   }
   async function photo(image: File) {
+    setFromPhoto(true);
     const id = ++job.current;
     show("busy");
     try {
@@ -197,7 +211,7 @@ function App() {
         </div>
         <h2>カード裏面をスキャン</h2>
         <p>QRコードとカード番号を読み取ります</p>
-        <button className="primary" onClick={() => show("camera")}>
+        <button className="primary" onClick={startCamera}>
           <Camera />
           カメラを起動
         </button>
@@ -291,7 +305,7 @@ function App() {
           <>
             <h2>使い方</h2>
             <p>
-              カードを裏返し、左下のQRコードとその下の番号を一緒に映します。カメラでは1枚ずつ、写真では検出したカードを順番に確認できます。
+              カードを裏返し、下部のQRコードと番号（アクセサリーは右下）を一緒に映します。カメラでは1枚ずつ、写真では検出したカードを順番に確認できます。
             </p>
             <p>
               番号とレアリティを確認し、追加する枚数を選びます。次回から同じQRコードには登録した番号が表示されます。
@@ -320,7 +334,15 @@ function App() {
           <>
             <h2>読み取りできません</h2>
             <p role="alert">{message}</p>
-            <button onClick={() => file.current?.click()}>写真を選択</button>
+            <button className="primary" onClick={retry}>
+              <RotateCcw />
+              リトライ
+            </button>
+            {fromPhoto ? (
+              <button onClick={startCamera}>カメラを起動</button>
+            ) : (
+              <button onClick={() => file.current?.click()}>写真を選択</button>
+            )}
             <button onClick={() => edit()}>手入力</button>
           </>
         )}
@@ -348,9 +370,15 @@ function App() {
                 <p>
                   {input
                     ? "印字と違う場合は修正してください"
-                    : "番号を読み取れませんでした。入力してください。"}
+                    : "番号を読み取れませんでした。近くで撮り直すか、番号を入力してください。"}
                 </p>
               </>
+            )}
+            {scan && !input && !queue.length && (
+              <button type="button" onClick={retry}>
+                <RotateCcw />
+                リトライ
+              </button>
             )}
             {queue.length > 0 && <p>このあと {queue.length} 枚</p>}
             <label>

@@ -26,3 +26,4 @@ dist-ssr
 public/ocr/
 test-results/
 /ChatGPT *.jpg
+/tmp/*.jpg

@@ -33,7 +33,7 @@ export async function detect(source: ImageBitmap | HTMLVideoElement) {
         y = Math.floor((a.y + c.y) / 2 - size);
       const region = canvas(Math.ceil((2 * size) / scale), Math.ceil((2 * size) / scale));
       region.drawImage(source, -x / scale, -y / scale);
-      return { code: qr.text.split("/").pop()!, crop: rectify(qr.position, region, x, y, scale) };
+      return { code: qr.text.split("/").pop()!, ...rectify(qr.position, region, x, y, scale) };
     });
 }
 
@@ -51,17 +51,32 @@ function rectify(
   const h = (dy * (b.x - c.x) - dx * (b.y - c.y)) / det;
   const { width, height } = source.canvas;
   const pixels = source.getImageData(0, 0, width, height).data;
+  function project(u: number, v: number) {
+    const p = (u * (1 + g)) / (1 + g * u + h * v),
+      q = (v * (1 + h)) / (1 + g * u + h * v);
+    const x = (a.x + p * (b.x - a.x) + q * (d.x - a.x) - left) / scale - 0.5;
+    const y = (a.y + p * (b.y - a.y) + q * (d.y - a.y) - top) / scale - 0.5;
+    return { x, y };
+  }
+  // 番号欄と著作権表示はどちらも文字を含むので、白い帯の有無を背景の明るさで比べる。
+  function brightness(center: number) {
+    const samples = [];
+    for (let i = -10; i <= 10; i++) {
+      for (let j = -3; j <= 3; j++) {
+        const { x, y } = project(center + i * 0.02, 1.405 + j * 0.02);
+        if (x >= 0 && y >= 0 && x < width && y < height)
+          samples.push(pixels[4 * (Math.floor(y) * width + Math.floor(x)) + 1]);
+      }
+    }
+    samples.sort((a, b) => a - b);
+    return samples[Math.floor(samples.length / 2)] ?? 0;
+  }
+  const right = brightness(1) > brightness(0);
   const out = canvas(440, 140);
   const result = out.createImageData(440, 140);
   for (let j = 0; j < 140; j++)
     for (let i = 0; i < 440; i++) {
-      // QRの外側では傾きの誤差が大きくなるため、印字の周囲に余白を残す。
-      const u = i / 660 - 0.32,
-        v = j / 660 + 1.31;
-      const p = (u * (1 + g)) / (1 + g * u + h * v),
-        q = (v * (1 + h)) / (1 + g * u + h * v);
-      const x = (a.x + p * (b.x - a.x) + q * (d.x - a.x) - left) / scale - 0.5;
-      const y = (a.y + p * (b.y - a.y) + q * (d.y - a.y) - top) / scale - 0.5;
+      const { x, y } = project(i / 660 + (right ? 0.675 : -0.32), j / 660 + (right ? 1.28 : 1.31));
       const k = 4 * (j * 440 + i);
       const index = 4 * (Math.floor(y) * width + Math.floor(x));
       const fx = x - Math.floor(x),
@@ -76,7 +91,7 @@ function rectify(
       result.data[k + 3] = 255;
     }
   out.putImageData(result, 0, 0);
-  return out.canvas;
+  return { crop: out.canvas, right };
 }
 
 async function init() {
@@ -93,7 +108,7 @@ async function init() {
   return worker;
 }
 let engine: ReturnType<typeof init> | undefined;
-export async function read({ code, crop }: Awaited<ReturnType<typeof detect>>[number]) {
+export async function read({ code, crop, right }: Awaited<ReturnType<typeof detect>>[number]) {
   const saved = await known(code);
   if (saved) return saved;
   const worker = await (engine ??= init().catch((e) => {
@@ -110,10 +125,13 @@ export async function read({ code, crop }: Awaited<ReturnType<typeof detect>>[nu
   levels.sort((a, b) => a - b);
   const low = levels[Math.floor(levels.length * 0.07)],
     high = levels[Math.floor(levels.length * 0.8)];
-  for (const binary of [true, false]) {
+  for (const threshold of [right ? 0.45 : 0.52, 0]) {
     for (let i = 0; i < values.length; i += 4) {
       const value = (original[i + 1] - low) / Math.max(1, high - low);
-      values[i] = values[i + 1] = values[i + 2] = binary ? (value > 0.52 ? 255 : 0) : value * 255;
+      values[i] =
+        values[i + 1] =
+        values[i + 2] =
+          threshold ? (value > threshold ? 255 : 0) : value * 255;
     }
     ctx.putImageData(frame, 0, 0);
     ctx.fillStyle = "white";
@@ -122,7 +140,7 @@ export async function read({ code, crop }: Awaited<ReturnType<typeof detect>>[nu
     ctx.fillRect(375, 0, 65, 140);
     const { data } = await worker.recognize(ctx.canvas);
     const number = cardNumber(data.text.trim().replace(/^-+|-+$/g, ""));
-    if (number && (!binary || /-[0-9][0-9]/.test(number))) return number;
+    if (number && (!threshold || /-[0-9][0-9]/.test(number))) return number;
   }
   return "";
 }
