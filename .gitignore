@@ -27,3 +27,4 @@ public/ocr/
 test-results/
 /ChatGPT *.jpg
 /tmp/*.jpg
+/.cloudflare/

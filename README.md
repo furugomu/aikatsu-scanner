@@ -1,5 +1,7 @@
 # アイカツアンコール！ カードスキャナー
 
+[アプリを開く](https://aikatsu-scanner.frgm.dev/)
+
 スマートフォンでカード裏面を読み取り、カード番号ごとの所持枚数を記録する非公式アプリです。
 
 ## 開発
@@ -32,3 +34,15 @@ vp exec playwright test
 ```
 
 Playwright はビルド済みのサイトを起動します。カメラのテストには Canvas の映像を使います。手元の検証写真がプロジェクト直下にある場合は、写真ごとの登録テストも実行します。実写真は Git に含めていません。
+
+## 公開
+
+Cloudflare Workers の静的アセットとして `dist/` を配信します。公開先は `cloudflare.config.ts` で指定します。手動で更新する場合は、権限のあるアカウントで Cloudflare CLI にログインしてから以下を実行します。
+
+```sh
+vp run build
+cf deploy dist --dry-run
+cf deploy dist
+```
+
+開発環境や ngrok で登録したカードは、公開サイトには引き継がれません。
